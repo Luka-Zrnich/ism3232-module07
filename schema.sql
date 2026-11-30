@@ -950,3 +950,17 @@ VALUES
 (3, '2025-04-13', 'Newcastle', 'Man United', 'Premier League', 'W', NULL),
 (4, '2025-04-16', 'Newcastle', 'Crystal Palace', 'Premier League', 'W', NULL),
 (5, '2025-04-19', 'Newcastle', 'Aston Villa', 'Premier League', 'L', NULL);
+
+-- ClubElo ratings from the day before each Newcastle match
+UPDATE matches
+SET opponent_elo = CASE match_date
+    WHEN '2025-04-02' THEN 1784
+    WHEN '2025-04-07' THEN 1678
+    WHEN '2025-04-13' THEN 1853
+    WHEN '2025-04-16' THEN 1841
+    WHEN '2025-04-19' THEN 1876
+END
+WHERE club = 'Newcastle'
+  AND opponent_elo IS NULL
+  AND match_date IN ('2025-04-02', '2025-04-07', '2025-04-13',
+                     '2025-04-16', '2025-04-19');

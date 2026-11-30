@@ -30,14 +30,9 @@ I also want fans to compare each club’s record and strength of schedule. Month
 
 Fans can sort clubs by average opponent Elo to see who faced tougher teams. If only five of six opponents have a rating, all six matches still count toward wins, draws, and losses. The Elo average uses the five available ratings and shows “5 of 6 matches.”
 
-## My adjusted score
+## Average rank
 
-I want the score to account for where a team ranked and how many hosts picked them. Lower is better.
-
-Adjusted score = average rank × (1 + fraction of participating hosts who left the team out)
-
-If only one of four hosts has a team 10th, the score is 10 × (1 + 0.75) = 17.5. If a host missed the episode, I only count the hosts who made a list. For a club’s overall score, I average its episode scores. Each episode where the club appeared counts once.
-
+I average the positions from the hosts who picked the club. I show host picks and episodes separately.
 
 ## How I’ll handle corrections
 
