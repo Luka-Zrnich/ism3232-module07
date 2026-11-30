@@ -192,3 +192,11 @@ def approve_request(db_file, number):
         return True
     finally:
         conn.close()
+
+
+def all_rankings(db_file):
+    """List archive picks in episode, host and rank order for staff."""
+    return query_all(
+        db_file,
+        "SELECT episode_number, host, rank_position, club FROM rankings ORDER BY episode_number, host, rank_position",
+    )

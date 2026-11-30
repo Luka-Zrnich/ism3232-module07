@@ -9,6 +9,9 @@ class KeywordModel:
 
     def decide(self, instructions, history, tools):
         text = history[-1]["content"]
+        request = re.search(r"\brequest\s*#?\s*([1-9]\d*)\b", text, re.IGNORECASE)
+        if request:
+            return {"tool": "check_request", "arguments": {"number": request[1]}}
         host = next((h for h in HOSTS if mentioned(h, text)), None)
         club = next((c for c in self.clubs if mentioned(c, text)), None)
         episode = re.search(r"\b(?:episode|ep)\.?\s*#?(\d+)\b", text, re.IGNORECASE)

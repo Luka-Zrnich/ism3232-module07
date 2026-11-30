@@ -36,6 +36,7 @@ def test_reject_request_keeps_published_pick(tmp_path):
     number = database.add_change_request(db_file, 135, "Pala", 4, "Arsenal", source)
 
     database.reject_request(db_file, number)
+    assert database.approve_request(db_file, number) is False
 
     assert database.find_request(db_file, number)["status"] == "rejected"
     assert database.list_waiting_requests(db_file) == []
@@ -118,3 +119,9 @@ def test_episode_lookup_needs_exact_id(tmp_path):
     create_tables(db)
     assert find_pick(db, 1, "Pala", 4) is None
     assert find_pick(db, 17, "Pala", 4)
+
+
+def test_sql_text_is_treated_as_a_literal_club(tmp_path):
+    db = tmp_path / "archive.db"
+    database.create_tables(db)
+    assert database.get_club_appearances(db, "SELECT club FROM teams") is None

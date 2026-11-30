@@ -65,3 +65,27 @@ def test_fan_correction_waits(tmp_path):
     assert "waiting" in result
     assert len(list_waiting_requests(db)) == 1
     assert find_pick(db, 135, "Pala", 4)["club"] == "Real Madrid"
+
+
+def test_club_lookup_inside_sentence(tmp_path):
+    db = tmp_path / "archive.db"
+    create_tables(db)
+    assert "12 host picks" in Box2BoxTools(db).look_up_club_appearances(
+        "Who picked Newcastle?"
+    )
+
+
+def test_check_request_tracks_staff_decision(tmp_path):
+    import database
+
+    db = tmp_path / "archive.db"
+    create_tables(db)
+    number = database.add_change_request(
+        db, 135, "Pala", 4, "Arsenal", "https://www.instagram.com/p/DfSaAtGlREM/"
+    )
+    tools = Box2BoxTools(db)
+    history = [{"role": "user", "content": f"What happened to request #{number}?"}]
+    args = {"number": number}
+    assert "waiting" in tools.run("check_request", args, history)
+    database.reject_request(db, number)
+    assert "rejected" in tools.run("check_request", args, history)

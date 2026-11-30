@@ -16,6 +16,11 @@ def main():
         action="store_true",
         help="Use the local Ollama model with keyword fallback",
     )
+    parser.add_argument(
+        "--list-records",
+        action="store_true",
+        help="Print every archived pick after staff review",
+    )
     args = parser.parse_args()
     database.create_tables(DB_FILE)
     tools = Box2BoxTools(DB_FILE)
@@ -51,6 +56,12 @@ def main():
             database.find_request(DB_FILE, number)["status"],
             tools.look_up_pick(int(episode), host, int(rank)),
         )
+
+    if args.list_records:
+        for pick in database.all_rankings(DB_FILE):
+            print(
+                f"Episode {pick['episode_number']} | {pick['host']} #{pick['rank_position']} | {pick['club']}"
+            )
 
 
 if __name__ == "__main__":

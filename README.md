@@ -30,3 +30,5 @@ python -m pytest -q
 ```
 
 The automated tests use temporary SQLite files. They run offline.
+
+Ask “What happened to request #1?” to see a correction decision. Run `python main.py --list-records` to print all archived picks after staff review.

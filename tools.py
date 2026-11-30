@@ -3,6 +3,7 @@ import re
 from database import (
     add_change_request,
     find_pick,
+    find_request,
     get_club_appearances,
     query_all,
     query_one,
@@ -10,6 +11,7 @@ from database import (
 
 HOSTS = ("Pala", "Ferms", "Mili", "Varvar")
 FIELDS = {
+    "check_request": ("number",),
     "look_up_pick": ("episode_number", "host", "rank_position"),
     "look_up_club_appearances": ("club",),
     "request_correction": (
@@ -21,6 +23,7 @@ FIELDS = {
     ),
 }
 DESCRIPTIONS = {
+    "check_request": "Read the status of a correction by its request number.",
     "look_up_pick": "Find one host's pick by episode and position.",
     "look_up_club_appearances": "Count host picks and distinct episodes and give average rank.",
     "request_correction": "File the fan's explicit correction for staff review.",
@@ -42,7 +45,13 @@ class Box2BoxTools:
         self.db_file = db_file
 
     def look_up_pick(self, episode_number, host, rank_position):
-        """Look up one host's pick for an episode and rank position."""
+        """Look up one host's pick for an episode and rank position.
+
+        Args:
+            episode_number: Podcast episode number.
+            host: Name of the host.
+            rank_position: Position from 1 to 10.
+        """
         if type(episode_number) is not int or episode_number < 1:
             return "Enter a positive whole number for the episode."
 
@@ -62,12 +71,20 @@ class Box2BoxTools:
         return f"{host} ranked {pick['club']} #{rank_position} in Episode {episode_number}."
 
     def look_up_club_appearances(self, club):
-        """Look up a club's host picks, episodes ranked, and average rank."""
+        """Look up a club's host picks, episodes ranked, and average rank.
+
+        Args:
+            club: Club name or a sentence containing the club name.
+        """
         if not isinstance(club, str) or not club.strip():
             return "Enter a club name."
 
         result = get_club_appearances(self.db_file, club.strip())
 
+        if result is None:
+            names = [name for name in self.club_names() if mentioned(name, club)]
+            if len(names) == 1:
+                result = get_club_appearances(self.db_file, names[0])
         if result is None:
             return "That club wasn't found in the rankings archive."
 
@@ -80,13 +97,32 @@ class Box2BoxTools:
             f"Average rank: {result['average_rank']:.2f}."
         )
 
+    def check_request(self, number):
+        """Look up a correction decision.
+
+        Args:
+            number: The positive request number.
+        """
+        match = re.fullmatch(
+            r"(?:.*?\brequest\s*#?\s*)?([1-9]\d*)[?.! ]*",
+            str(number).strip(),
+            re.IGNORECASE,
+        )
+        if not match or len(match[1]) > 19 or int(match[1]) > 2**63 - 1:
+            return "Enter a valid request number."
+        request = find_request(self.db_file, int(match[1]))
+        if request is None:
+            return "No request with that number was found."
+        return f"Request #{request['number']} is {request['status']}."
+
     def tool_list(self):
+        """Describe the tools the model may choose."""
         specs = []
         for name, fields in FIELDS.items():
             properties = {
                 field: {
                     "type": "integer"
-                    if field in ("episode_number", "rank_position")
+                    if field in ("episode_number", "rank_position", "number")
                     else "string"
                 }
                 for field in fields
@@ -124,8 +160,10 @@ class Box2BoxTools:
             history[-1]["content"] if history and history[-1]["role"] == "user" else ""
         )
         if not all(
-            isinstance(v, (str, int)) and str(v).strip() and mentioned(v, fan_text)
-            for v in arguments.values()
+            isinstance(v, (str, int))
+            and self.clean(arguments, key)
+            and (self.customer_said(history[-1:], str(v)) or mentioned(v, fan_text))
+            for key, v in arguments.items()
         ):
             return "Please include each requested detail in your message."
         if name == "request_correction" and not re.search(
@@ -137,6 +175,15 @@ class Box2BoxTools:
         return getattr(self, name)(**arguments)
 
     def request_correction(self, episode_number, host, rank_position, club, source_url):
+        """File a correction for staff review.
+
+        Args:
+            episode_number: Podcast episode number.
+            host: Host who made the pick.
+            rank_position: Position from 1 to 10.
+            club: Corrected club name.
+            source_url: Archived public episode source.
+        """
         if (
             type(episode_number) is not int
             or type(rank_position) is not int
@@ -167,3 +214,22 @@ class Box2BoxTools:
             self.db_file, episode_number, host, rank_position, team["club"], source_url
         )
         return f"Correction #{number} is waiting for staff review."
+
+    def clean(self, arguments, key):
+        """Return one argument as text without extra spaces, or "" if it is missing."""
+        return str(arguments.get(key, "")).strip()
+
+    def words(self, text):
+        """Return text in lower case as whole words, without ?.!,# around each word."""
+        cleaned = []
+        for word in text.lower().split():
+            cleaned.append(word.strip("?.!,#"))
+        return " " + " ".join(cleaned) + " "
+
+    def customer_said(self, history, text):
+        """Return True if the customer typed text as whole words."""
+        wanted = self.words(text)
+        for message in history:
+            if message["role"] == "user" and wanted in self.words(message["content"]):
+                return True
+        return False
