@@ -125,3 +125,51 @@ def test_sql_text_is_treated_as_a_literal_club(tmp_path):
     db = tmp_path / "archive.db"
     database.create_tables(db)
     assert database.get_club_appearances(db, "SELECT club FROM teams") is None
+
+
+def make_db(tmp_path):
+    db_file = tmp_path / "test.db"
+    database.create_tables(db_file)
+    return db_file
+
+
+def test_club_rankings_report_counts_newcastle(tmp_path):
+    db_file = make_db(tmp_path)
+    report = database.club_rankings_report(db_file)
+    newcastle = [row for row in report if row["club"] == "Newcastle"]
+
+    assert newcastle == [
+        {
+            "club": "Newcastle",
+            "host_picks": 12,
+            "episodes_ranked": 4,
+            "average_rank": 8.58,
+        }
+    ]
+
+
+def test_set_opponent_elo_updates_chosen_match(tmp_path):
+    db_file = make_db(tmp_path)
+    match = database.matches_for_dropdown(db_file)[0]
+    new_elo = 1900.0
+    assert match["opponent_elo"] != new_elo
+
+    database.set_opponent_elo(db_file, match["match_id"], new_elo)
+
+    updated = database.query_one(
+        db_file,
+        "SELECT opponent_elo FROM matches WHERE match_id = ?",
+        (match["match_id"],),
+    )
+    assert updated["opponent_elo"] == new_elo
+
+
+def test_set_opponent_elo_leaves_other_matches_alone(tmp_path):
+    db_file = make_db(tmp_path)
+    chosen, *others = database.matches_for_dropdown(db_file)
+    assert others
+
+    database.set_opponent_elo(db_file, chosen["match_id"], 1900.0)
+
+    after = database.matches_for_dropdown(db_file)
+    assert [row for row in after if row["match_id"] != chosen["match_id"]] == others

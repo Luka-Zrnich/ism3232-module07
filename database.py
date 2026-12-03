@@ -200,3 +200,33 @@ def all_rankings(db_file):
         db_file,
         "SELECT episode_number, host, rank_position, club FROM rankings ORDER BY episode_number, host, rank_position",
     )
+
+
+def club_rankings_report(db_file):
+    """Show how often each ranked club appeared and its average rank."""
+    sql = """
+        SELECT club,
+               COUNT(*) AS host_picks,
+               COUNT(DISTINCT episode_number) AS episodes_ranked,
+               ROUND(AVG(rank_position), 2) AS average_rank
+        FROM rankings
+        GROUP BY club
+        ORDER BY host_picks DESC, club
+    """
+    return query_all(db_file, sql)
+
+
+def matches_for_dropdown(db_file):
+    """List recorded matches so staff can choose one to edit."""
+    sql = """
+        SELECT match_id, match_date, club, opponent, opponent_elo
+        FROM matches
+        ORDER BY match_date DESC, club, opponent
+    """
+    return query_all(db_file, sql)
+
+
+def set_opponent_elo(db_file, match_id, opponent_elo):
+    """Update the opponent Elo for one recorded match."""
+    sql = "UPDATE matches SET opponent_elo = ? WHERE match_id = ?"
+    change(db_file, sql, (opponent_elo, match_id))
