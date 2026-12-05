@@ -1,5 +1,9 @@
 # Box2Box Power Rankings
 
+## Video Links
+
+[![Demo video](https://img.youtube.com/vi/wbrIQMUnYl0/0.jpg)](https://www.youtube.com/watch?v=wbrIQMUnYl0)
+
 ## What it does
 
 This app lets fans of the Box2Box YouTube channel look back at how Varvar, Mili, Pala, and Ferms each ranked their top 10 soccer teams in the world. The Host rankings table in the Staff tab shows the archived picks by episode, host, and position. In Chat, you can ask for one pick, like “Who did Pala rank #4 in Episode 135?”
