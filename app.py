@@ -37,6 +37,8 @@ if choice == COURSE_MODEL:
 
 with chat_tab:
     for message in bot.history:
+        if message["role"] == "tool":
+            continue
         with st.chat_message(message["role"]):
             st.text(message["content"])
 
@@ -49,6 +51,28 @@ with chat_tab:
             st.info(reply)
         else:
             st.rerun()
+
+    st.subheader("Strength of schedule")
+
+    episodes = database.query_all(
+        DB_FILE,
+        "SELECT episode_number, ranking_label FROM episodes ORDER BY episode_number DESC",
+    )
+    labels = {
+        row[
+            "episode_number"
+        ]: f"Episode {row['episode_number']} · {row['ranking_label']}"
+        for row in episodes
+    }
+    episode_number = st.selectbox(
+        "Choose an episode", labels.keys(), format_func=labels.get
+    )
+
+    st.caption(
+        "Competitive matches in this episode’s date window. Average opponent Elo uses only matches with a rating."
+    )
+    comparison = database.get_episode_schedule_strength(DB_FILE, episode_number)
+    st.dataframe(comparison, hide_index=True)
 
 with staff_tab:
     if "notice" in st.session_state:

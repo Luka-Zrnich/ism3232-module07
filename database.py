@@ -45,6 +45,23 @@ def create_tables(db_file):
         conn.close()
 
 
+def reset_database(db_file):
+    """Rebuild the evaluation tables from the seed data in schema.sql."""
+    conn = sqlite3.connect(db_file)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("BEGIN")
+        conn.execute("DROP TABLE IF EXISTS change_requests")
+        conn.execute("DROP TABLE IF EXISTS rankings")
+        conn.execute("DROP TABLE IF EXISTS matches")
+        conn.execute("DROP TABLE IF EXISTS teams")
+        conn.execute("DROP TABLE IF EXISTS episodes")
+        conn.commit()
+    finally:
+        conn.close()
+    create_tables(db_file)
+
+
 def find_pick(db_file, episode_number, host, rank_position):
     """Return the club a host picked at one position in an episode."""
     sql = """
@@ -230,3 +247,30 @@ def set_opponent_elo(db_file, match_id, opponent_elo):
     """Update the opponent Elo for one recorded match."""
     sql = "UPDATE matches SET opponent_elo = ? WHERE match_id = ?"
     change(db_file, sql, (opponent_elo, match_id))
+
+
+def get_episode_schedule_strength(db_file, episode_number):
+    """Compare ranked clubs by average opponent Elo for one episode."""
+    sql = """WITH ranked_clubs AS (
+    SELECT DISTINCT episode_number, club
+    FROM rankings
+    WHERE episode_number = ?
+)
+SELECT
+    r.club,
+    COUNT(m.match_id) AS matches_played,
+    COUNT(CASE WHEN m.result = 'W' THEN 1 END) AS wins,
+    COUNT(CASE WHEN m.result = 'D' THEN 1 END) AS draws,
+    COUNT(CASE WHEN m.result = 'L' THEN 1 END) AS losses,
+    COUNT(m.opponent_elo) AS rated_matches,
+    ROUND(AVG(m.opponent_elo), 1) AS average_opponent_elo
+FROM ranked_clubs AS r
+JOIN episodes AS e ON e.episode_number = r.episode_number
+LEFT JOIN matches AS m
+    ON m.club = r.club
+    AND m.match_date >= e.stats_start_date
+    AND m.match_date < e.youtube_post_date
+GROUP BY r.club
+ORDER BY average_opponent_elo DESC, r.club;
+    """
+    return query_all(db_file, sql, (episode_number,))
